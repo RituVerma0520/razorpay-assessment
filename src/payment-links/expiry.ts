@@ -16,7 +16,7 @@ export function nextBoundary(links: readonly PaymentLink[], now: number) {
   let earliest = Infinity
   for (const link of links) {
     const end = link.expiry?.expiresAtMs
-    if (link.paymentState === 'unpaid' && end !== undefined && end > now) earliest = Math.min(earliest, end)
+    if (link.amountPaidPaise < link.amountPaise && end !== undefined && end > now) earliest = Math.min(earliest, end)
   }
   return earliest
 }

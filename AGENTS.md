@@ -2,9 +2,9 @@
 
 ## 1. Project overview and scope
 
-Merchants create payment links and filter them by status in a frontend-only dashboard. Start with an empty in-memory collection and All selected. Refresh resets the collection. A mock identifier suffices. Exclude payment processing, gateway integrations, payment simulation controls, authentication, external APIs, backend services, databases, and persistence.
+Merchants create payment links and filter them by status in a frontend-only dashboard. Restore the local register on load and select All. Merchants record payments locally. Exclude money movement, gateways, authentication, external APIs, servers and databases.
 
-Show INR amount, description, supplied contacts, creation date, expiry date or “No expiry,” and effective status. Distinguish “No payment links yet” from a filter-specific message such as “No paid payment links” with a way back to All. Local synchronous actions need no loading screen.
+Show total, paid and due in INR, description, supplied contacts, local creation date and time, expiry date or “No expiry,” and effective status. Distinguish “No payment links yet” from a filter-specific message such as “No paid payment links” with a way back to All. Local synchronous actions need no loading screen.
 
 ## 2. Technology stack
 
@@ -15,7 +15,7 @@ Use Vite, React, strict TypeScript, responsive CSS, npm, ESLint, Vitest, React T
 | File | Responsibility |
 |---|---|
 | src/main.tsx | Mount the dashboard. |
-| src/App.tsx | Compose the UI. Own the collection, selected filter, and success feedback. Derive badges and filtered rows from the collection and one shared clock snapshot. |
+| src/App.tsx | Compose the UI. Own restored records, mutation outcomes, persistence and the selected filter. Derive badges and filtered rows from the collection and one shared clock snapshot. |
 | src/styles.css | Style responsive layouts, statuses, and focus indicators. |
 
 Keep the following modules under src/payment-links/. Colocate unit and component tests with their subjects. Use tests/fixtures/ for shared fixture builders and tests/e2e/ for browser workflows.
@@ -23,7 +23,9 @@ Keep the following modules under src/payment-links/. Colocate unit and component
 | Module | Responsibility |
 |---|---|
 | PaymentLinkForm.tsx | Own raw drafts and field errors. Validate on submit, pass accepted input to App, manage focus, and clear on success. |
-| PaymentLinkList.tsx | Render the labeled filter, derived rows, status text, and empty states. |
+| PaymentLinkList.tsx | Render filters, balances, statuses, empty states and inline payment forms for eligible links. |
+| payments.ts | Apply pure payment transitions to the latest collection. |
+| storage.ts | Validate and restore versioned snapshots and save accepted mutations. |
 | model.ts | Define the section 4 types. |
 | validation.ts | Validate a whole draft at the supplied submission time. |
 | money.ts | Parse rupees to integer paise and format INR. |
@@ -37,10 +39,10 @@ Capture time once for validation and creation. Generate a stable ID with crypto.
 
 | Type | Contract |
 |---|---|
-| PaymentLinkDraft | Raw strings for amount, description, email, phone, and expiry date. Preserve incomplete input. |
-| ValidatedPaymentLinkInput | Integer amountPaise, trimmed description, optional normalized email and phone (at least one present), and optional expiry pairing localDate with expiresAtMs. |
-| PaymentLink | Validated input plus unique id, createdAtMs, and paymentState (unpaid or paid). Timestamps are epoch milliseconds. |
-| EffectiveStatus | Active, Paid, or Expired. |
+| PaymentLinkDraft | Raw strings for amount, description, email, phone, and expiry date, plus a partial-payment checkbox and minimum amount draft. Preserve incomplete input. |
+| ValidatedPaymentLinkInput | Integer amountPaise, trimmed description, optional normalized email and phone (at least one present), and optional expiry pairing localDate with expiresAtMs. Partial-enabled links require minimumFirstPaymentPaise; omit it otherwise. |
+| PaymentLink | Validated input plus unique id, createdAtMs, and integer amountPaidPaise (initially zero). Timestamps are epoch milliseconds. |
+| EffectiveStatus | Active, Partially paid, Paid, or Expired. |
 | StatusFilter | All or an EffectiveStatus. |
 | ValidationResult | Discriminated success with validated input or failure with field-keyed errors. |
 
@@ -51,18 +53,20 @@ Approved product rules and acceptance boundaries:
 - **Contacts.** Trim both fields. Blank means absent. Require at least one and validate every supplied value. Email requires a local part, @, a dotted domain, and no whitespace. Preserve trimmed email. Accept ten mobile digits starting with 6–9, optionally prefixed by +91 with an optional single space after it. Normalize to +91 followed by ten digits. Associate the missing-contact error with both controls.
 - **Expiry.** Allow blank or a real YYYY-MM-DD date in the user's local timezone. Reject rollover dates. Calculate the start of the following local calendar day using calendar arithmetic. At submission, including after a draft sits overnight, require that instant to be strictly future. Today qualifies until midnight. Preserve the selected date for display and the resolved instant across timezone changes.
 - **Creation.** Failure preserves the draft and collection. Each success adds exactly one unpaid, initially Active record. Accept duplicate details with distinct IDs. Keep newest-first submission order even for equal timestamps. Retain the filter and announce where to find the new link if hidden.
-- **Status.** Paid takes precedence over expiry. An unpaid link is Expired at or after its boundary and Active otherwise, including without expiry. Update badges and filter membership together.
-- **Clock.** Schedule one timeout for the earliest strictly future unpaid expiry, idle when none qualifies. Cap delays at 2,147,483,647 ms and re-arm as needed. Read the actual time at each wake-up to reconcile all overdue links. Recompute on collection changes and resynchronize on focus, pageshow, and return to visible. Clear obsolete timers before re-arming. Remove timers and listeners on unmount. Avoid continuous polling.
+- **Payments.** Apply amount syntax to minimums and payments. When enabled require a minimum from one paise through the total; ignore the disabled minimum. Due equals total minus paid. Accept only Active or Partially paid links. Recheck expiry at submission time and balance in the latest functional update. Full-only links require exact settlement; partial links enforce the minimum only on the first accepted payment. Reject overpayment and preserve invalid drafts and records. Update cumulative paid in place in the ordering, retaining identity and original details.
+- **Status.** Derive Paid for zero due, then Expired at or past expiry, then Partially paid for positive paid, otherwise Active. Use one snapshot for badges, eligibility and filtering.
+- **Storage.** Persist only ordered business records in a versioned localStorage envelope. Validate the entire snapshot including unique IDs, safe paise, reachable balances, configuration, contacts, dates and timestamps. Preserve stored expiry instants. On read or validation failure warn, preserve the snapshot and suppress writes for the session. On write failure warn, retain memory state and retry the complete snapshot on the next accepted mutation. Keep drafts and feedback temporary.
+- **Clock.** Schedule one timeout for the earliest strictly future expiry with a balance due, idle when none qualifies. Cap delays at 2,147,483,647 ms and re-arm as needed. Read the actual time at each wake-up to reconcile all overdue links. Recompute on collection changes and resynchronize on focus, pageshow, and return to visible. Clear obsolete timers before re-arming. Remove timers and listeners on unmount. Avoid continuous polling.
 
 ## 5. Coding conventions
 
 - Use meaningful PascalCase component and type names, camelCase functions and variables, and section 3 filenames. Keep functions and components focused. Handle optional and invalid values explicitly. Name business and timing limits. Avoid unnecessary any, assertions, duplicated rules, excessive memoization, and premature optimization. Follow repository lint and formatting rules. Comment on non-obvious decisions.
-- Use semantic HTML, native controls, associated labels, and visible keyboard focus. Link guidance and errors with aria-describedby, set aria-invalid, and focus the first invalid control. Announce success in a polite status region and return focus to Amount. Preserve filter focus when results change. Show status text alongside color.
+- Use semantic HTML, native controls, associated labels, and visible keyboard focus. Link guidance and errors with aria-describedby, set aria-invalid, and focus the first invalid control. Announce success in a polite status region and return focus to Amount. Preserve filter focus when results change. Show status text alongside color. Announce payment outcomes and storage failures. On rejection replace stale success and associate errors with the input. When payment removes a row, focus the selected filter.
 - Use one semantic list aligned on desktop and stacked with labels on mobile. Wrap long contacts. At 320 CSS pixels, all controls and details must be reachable without horizontal page scrolling.
 
 ## 6. Dependency and scope constraints
 
-Prefer native browser APIs and pure TypeScript utilities. External state libraries are outside scope. Before adding any dependency outside section 2, including form, schema, date, money, or UI libraries, explain its purpose, alternatives, compatibility, and benefit and obtain approval. Avoid unrelated files, refactors, features, and architectural redesign.
+Prefer native browser APIs and pure TypeScript utilities. Use localStorage for single-tab bookkeeping. Cross-tab synchronization, transaction history and external state libraries are outside scope. Before adding any dependency outside section 2, including form, schema, date, money, or UI libraries, explain its purpose, alternatives, compatibility, and benefit and obtain approval. Avoid unrelated files, refactors, features, and architectural redesign.
 
 ## 7. Agent working process
 
@@ -75,9 +79,9 @@ Proceed independently on routine implementation, testing, debugging, and targete
 
 ## 8. Testing strategy
 
-- **Vitest — pure rules.** Exercise section 4 boundaries for amount parsing and formatting (including zero, negatives, over-limit values, and invalid syntax), trimmed Unicode length, contact combinations and normalization, and date validity. Include leap days, past dates, today, and just before, at, and after local midnight. Use explicit timezones including a daylight-saving transition. Test status precedence, absent expiry, filtering, and next-boundary selection.
-- **React Testing Library — UI and lifecycle.** Use accessible queries and realistic interactions. Verify submission, draft preservation, field-error associations, focus, announcements, keyboard use, rapid identical submissions with distinct IDs, ordering, filter retention, and both empty states. Supply Paid records through test-owned initial fixtures. Control time to test filter movement, staggered and simultaneous expiries, long-delay re-arming, rescheduling on collection changes, cleanup, and delayed timer or tab-return recovery.
-- **Playwright — merchant workflows.** Exercise the normal entry point against the production build on a dedicated strict-port preview server with reuse disabled. Cover creation, rejection, visible order, filters, refresh reset, automatic expiry, keyboard flow, desktop layout, and 320 CSS-pixel layout. Control browser time and timezone for expiry. Keep fixture routes and test-only payment controls out of production.
+- **Vitest — pure rules.** Exercise section 4 boundaries for amount parsing and formatting (including zero, negatives, over-limit values, and invalid syntax), trimmed Unicode length, contact combinations and normalization, and date validity. Include leap days, past dates, today, and just before, at, and after local midnight. Use explicit timezones including a daylight-saving transition. Test status precedence, absent expiry, filtering, and next-boundary selection. Cover minimums, full settlement, competing transitions, exact balances and invalid stored records.
+- **React Testing Library — UI and lifecycle.** Use accessible queries and realistic interactions. Verify submission, draft preservation, field-error associations, focus, announcements, keyboard use, rapid identical submissions with distinct IDs, ordering, filter retention, and both empty states. Test conditional minimums, inline payment validation, filter focus recovery and independent storage failure policies. Control time to test filter movement, staggered and simultaneous expiries, long-delay re-arming, rescheduling on collection changes, cleanup, and delayed timer or tab-return recovery.
+- **Playwright — merchant workflows.** Exercise the normal entry point against the production build on a dedicated strict-port preview server with reuse disabled. Cover creation, rejection, visible order, filters, partial settlement, reload restoration, automatic expiry, keyboard flow, desktop layout, and 320 CSS-pixel layout. Control browser time and timezone for expiry. Keep fixture routes and test-only payment controls out of production.
 
 ## 9. Verification and regression requirements
 
@@ -108,7 +112,7 @@ Compare the request with this file and the implementation. Identify added, modif
 
 ## 12. Definition of Done
 
-Verify valid and invalid workflows against all applicable acceptance criteria, data invariants, architecture, accessibility, and responsive requirements. Cover important edge cases and pass relevant lint, type-check, build, and tests. Check scope, dependencies, conventions, and documentation accuracy. Disclose limitations and leave the diff ready for the authorized checkpoint.
+Verify valid and invalid workflows against all applicable acceptance criteria, data invariants, architecture, accessibility, and responsive requirements. Verify exact balances, terminal-state rejection, reload fidelity and preservation of unreadable storage. Cover important edge cases and pass relevant lint, type-check, build, and tests. Check scope, dependencies, conventions, and documentation accuracy. Disclose limitations and leave the diff ready for the authorized checkpoint.
 
 ## 13. Completion report expectations
 

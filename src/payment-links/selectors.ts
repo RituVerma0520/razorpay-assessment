@@ -1,9 +1,9 @@
 import type { EffectiveStatus, PaymentLink, StatusFilter } from './model'
 
 export function effectiveStatus(link: PaymentLink, now: number): EffectiveStatus {
-  if (link.paymentState === 'paid') return 'Paid'
+  if (link.amountPaidPaise === link.amountPaise) return 'Paid'
   if (link.expiry && now >= link.expiry.expiresAtMs) return 'Expired'
-  return 'Active'
+  return link.amountPaidPaise > 0 ? 'Partially paid' : 'Active'
 }
 
 export function visibleRows(links: readonly PaymentLink[], filter: StatusFilter, now: number) {

@@ -3,10 +3,16 @@ export interface PaymentLinkDraft {
   description: string
   email: string
   phone: string
+  allowPartialPayments: boolean
+  minimumFirstPayment: string
   expiry: string
 }
 
-export interface ValidatedPaymentLinkInput {
+type PaymentConfig =
+  | { allowPartialPayments: false; minimumFirstPaymentPaise?: never }
+  | { allowPartialPayments: true; minimumFirstPaymentPaise: number }
+
+export type ValidatedPaymentLinkInput = PaymentConfig & {
   amountPaise: number
   description: string
   email?: string
@@ -14,13 +20,13 @@ export interface ValidatedPaymentLinkInput {
   expiry?: { localDate: string; expiresAtMs: number }
 }
 
-export interface PaymentLink extends ValidatedPaymentLinkInput {
+export type PaymentLink = ValidatedPaymentLinkInput & {
   id: string
   createdAtMs: number
-  paymentState: 'unpaid' | 'paid'
+  amountPaidPaise: number
 }
 
-export type EffectiveStatus = 'Active' | 'Paid' | 'Expired'
+export type EffectiveStatus = 'Active' | 'Partially paid' | 'Paid' | 'Expired'
 export type StatusFilter = 'All' | EffectiveStatus
 export type FieldErrors = Partial<Record<keyof PaymentLinkDraft, string>>
 export type ValidationResult =

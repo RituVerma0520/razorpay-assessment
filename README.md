@@ -1,6 +1,6 @@
 # Payment Links Manager
 
-A frontend-only merchant dashboard for creating payment requests and reviewing them in a newest-first register. Filter by All, Active, Paid, or Expired. The form supports keyboard entry, inline errors, and optional end-of-day expiry. The register stacks its details on narrow screens.
+A frontend-only merchant dashboard for creating payment requests and reviewing them in a newest-first register. Filter by All, Active, Partially paid, Paid, or Expired. The form supports keyboard entry, inline errors, and optional end-of-day expiry. The register stacks its details on narrow screens.
 
 ## Screenshots
 
@@ -10,7 +10,7 @@ A frontend-only merchant dashboard for creating payment requests and reviewing t
 | **Missing contact details** | **Invalid contact details** |
 | ![Empty email and mobile fields with the required-contact message](docs/screenshots/required-contact.png) | ![Separate validation errors for an invalid email and mobile number](docs/screenshots/invalid-contacts.png) |
 
-These screenshots were taken before two fixes. The current register shows the local creation time alongside the date, and a failed submission clears the previous success message.
+These screenshots show the earlier register before payment recording and persistence. The current register shows the local creation time alongside the date, and a failed submission clears the previous success message.
 
 ## Run locally
 
@@ -25,13 +25,15 @@ Open the local URL printed by Vite. For a production preview, run `npm run build
 
 ## Architecture and behavior
 
-Vite builds a strict TypeScript and React application with plain CSS. App owns the in-memory collection, filter, and creation feedback. PaymentLinkForm owns drafts and field errors. PaymentLinkList renders the register. Modules in `src/payment-links/` validate drafts, parse money, resolve expiry, and derive filtered rows. The expiry hook provides one shared clock snapshot.
+Vite builds a strict TypeScript and React application with plain CSS. App owns the restored collection, selected filter, and submission feedback. PaymentLinkForm owns drafts and field errors. PaymentLinkList renders the register. Modules in `src/payment-links/` validate drafts, parse money, resolve expiry, and derive filtered rows. The expiry hook provides one shared clock snapshot.
 
 - Enter ₹0.01 through ₹5,00,000 using ungrouped decimal digits and up to two fractional digits. Parsing produces integer paise. Display uses Indian digit grouping.
 - Descriptions accept 1–100 trimmed Unicode code points. Supply an email address, an Indian mobile number, or both. Every supplied contact must validate. Mobile numbers normalize to +91 followed by ten digits.
-- Each accepted submission gets its own UUID. Identical requests are allowed. Failed submissions retain the draft. Creating a record preserves the selected filter.
+- Each created link gets its own UUID. Identical requests are allowed. Failed submissions retain the draft. Creating a record preserves the selected filter.
 - Today is a valid expiry date until local midnight. The boundary is the start of the next local calendar day. It stays fixed if the device changes timezone. A single capped timer updates the register and reconciles overdue links when the page resumes. Paid takes precedence over expiry.
-- Refresh clears the collection. Records are mock requests with no payable URL, backend, authentication, or payment processing. Paid records are exercised through test fixtures.
+- Select **Allow partial payments** to require a minimum first payment. An eligible row accepts an inline **Record payment**. Full-only links require the entire balance; partial links accept any positive amount up to the balance after the first successful payment. Recording updates cumulative paid and due without moving the row or transferring money.
+- Links are saved in this browser’s localStorage. Reload restores the register and recalculates status; drafts and filter selection reset. An unreadable snapshot is preserved and the tab switches to session-only operation. If a write fails, accepted changes stay in memory and the next accepted change retries the full snapshot.
+- Use one tab for edits. Concurrent tabs do not synchronize. There is no transaction history, authentication, gateway, backend, or external storage service.
 
 ## Verification
 

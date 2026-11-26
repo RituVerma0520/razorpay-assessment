@@ -73,3 +73,11 @@ dd { margin: 4px 0 0; font-size: .9rem; }
   .record-head { flex-wrap: wrap; }
   .empty { min-height: 190px; }
 }
+.partial-option { display: flex; align-items: center; justify-content: flex-start; gap: .55rem; }
+.partial-option input { width: auto; accent-color: var(--green); }
+.partially-paid { color: #684812; background: #fbefcf; }
+.balances { margin: .55rem 0; font-variant-numeric: tabular-nums; }
+.payment-entry { border-top: 1px solid var(--line); padding-top: .25rem; }
+.payment-entry small { display: block; margin-bottom: .4rem; }
+.payment-entry input { max-width: 13rem; margin-right: .5rem; }
+.payment-entry button { padding: .6rem .8rem; margin-top: .4rem; border: 1px solid var(--green); border-radius: 6px; background: #edf2eb; }

@@ -29,5 +29,5 @@ export function useExpiryClock(links: readonly PaymentLink[]) {
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [links])
-  return now
+  return [now, setNow] as const
 }

@@ -2,8 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { DESCRIPTION_LIMIT, descriptionLength, validateDraft } from './validation'
 import type { FieldErrors, PaymentLinkDraft, ValidatedPaymentLinkInput } from './model'
 
-const empty: PaymentLinkDraft = { amount: '', description: '', email: '', phone: '', expiry: '' }
-type Field = keyof PaymentLinkDraft
+const empty: PaymentLinkDraft = { amount: '', description: '', email: '', phone: '', expiry: '', allowPartialPayments: false, minimumFirstPayment: '' }
+type Field = Exclude<keyof PaymentLinkDraft, 'allowPartialPayments'>
 type Props = {
   onCreate: (value: ValidatedPaymentLinkInput, now: number) => void
   onInvalidSubmission: () => void
@@ -68,6 +68,17 @@ export function PaymentLinkForm({ onCreate, onInvalidSubmission }: Props) {
       <label htmlFor="expiry">Expiry date <span>Optional</span></label>
       <input {...input('expiry')} type="date" />
       {error('expiry')}
+      <label className="partial-option"><input type="checkbox" checked={draft.allowPartialPayments}
+        onChange={event => {
+          const checked = event.target.checked
+          setDraft(previous => ({ ...previous, allowPartialPayments: checked }))
+          setErrors(previous => ({ ...previous, minimumFirstPayment: undefined }))
+        }} /> Allow partial payments</label>
+      {draft.allowPartialPayments && <>
+        <label htmlFor="minimumFirstPayment">Minimum first payment <span>INR</span></label>
+        <input {...input('minimumFirstPayment')} required inputMode="decimal" />
+        {error('minimumFirstPayment')}
+      </>}
       <button className="primary" type="submit">Create payment link <span aria-hidden="true">↗</span></button>
     </form>
   </section>
