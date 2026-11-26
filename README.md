@@ -1,0 +1,38 @@
+# Payment Links Manager
+
+A frontend-only merchant dashboard for creating payment requests and reviewing them in a newest-first register. Filter by All, Active, Paid, or Expired. The form supports keyboard entry, inline errors, and optional end-of-day expiry. The register stacks its details on narrow screens.
+
+## Run locally
+
+The verified development environment is Node 25.8.1 with npm 11.12.0 on macOS ARM64. Use this combination to reproduce the checks. Installation requires access to the npm registry and package tarball URLs in the lockfile.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. For a production preview, run `npm run build` followed by `npm run preview`.
+
+## Architecture and behavior
+
+Vite builds a strict TypeScript and React application with plain CSS. App owns the in-memory collection, filter, and creation feedback. PaymentLinkForm owns drafts and field errors. PaymentLinkList renders the register. Modules in `src/payment-links/` validate drafts, parse money, resolve expiry, and derive filtered rows. The expiry hook provides one shared clock snapshot.
+
+- Enter ₹0.01 through ₹5,00,000 using ungrouped decimal digits and up to two fractional digits. Parsing produces integer paise. Display uses Indian digit grouping.
+- Descriptions accept 1–100 trimmed Unicode code points. Supply an email address, an Indian mobile number, or both. Every supplied contact must validate. Mobile numbers normalize to +91 followed by ten digits.
+- Each accepted submission gets its own UUID. Identical requests are allowed. Failed submissions retain the draft. Creating a record preserves the selected filter.
+- Today is a valid expiry date until local midnight. The boundary is the start of the next local calendar day. It stays fixed if the device changes timezone. A single capped timer updates the register and reconciles overdue links when the page resumes. Paid takes precedence over expiry.
+- Refresh clears the collection. Records are mock requests with no payable URL, backend, authentication, or payment processing. Paid records are exercised through test fixtures.
+
+## Verification
+
+```sh
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
+npm exec -- playwright install chromium
+npm run test:e2e
+git diff --check
+```
+
+Vitest runs domain tests and React Testing Library component tests. Playwright starts a dedicated production preview on port 4178 and tests Chromium at 1440px and 320px widths. Build before running E2E and keep that port free. The browser install is needed only when the matching revision is absent. Browser coverage is limited to Chromium; keyboard tests do not establish screen-reader compatibility.
