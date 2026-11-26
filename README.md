@@ -2,6 +2,16 @@
 
 A frontend-only merchant dashboard for creating payment requests and reviewing them in a newest-first register. Filter by All, Active, Paid, or Expired. The form supports keyboard entry, inline errors, and optional end-of-day expiry. The register stacks its details on narrow screens.
 
+## Screenshots
+
+| Link register | Amount above the limit |
+| --- | --- |
+| ![Active payment request in the link register](docs/screenshots/link-register.png) | ![Amount field focused with the INR range error](docs/screenshots/amount-validation.png) |
+| **Missing contact details** | **Invalid contact details** |
+| ![Empty email and mobile fields with the required-contact message](docs/screenshots/required-contact.png) | ![Separate validation errors for an invalid email and mobile number](docs/screenshots/invalid-contacts.png) |
+
+These screenshots were taken before two fixes. The current register shows the local creation time alongside the date, and a failed submission clears the previous success message.
+
 ## Run locally
 
 The verified development environment is Node 25.8.1 with npm 11.12.0 on macOS ARM64. Use this combination to reproduce the checks. Installation requires access to the npm registry and package tarball URLs in the lockfile.
